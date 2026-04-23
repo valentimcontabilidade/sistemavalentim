@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="h-full">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Valentim Contabilidade — Sistema de Gestão</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+  /* ── Base ──────────────────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: 'DM Sans', system-ui, sans-serif;
+    background: #080E1A;
+    color: #E2E8F0;
+    overflow: hidden;
+  }
+
+  /* ── Custom scrollbar ──────────────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
+  /* ── Login Screen ──────────────────────────────────────────────────── */
+  #screen-login {
+    position: fixed; inset: 0; z-index: 1000;
+    display: flex; align-items: center; justify-content: center;
+    background: #080E1A;
+  }
+
+  .login-card {
+    width: 100%; max-width: 420px;
+    background: linear-gradient(135deg, #0F172A 0%, #111827 100%);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 20px;
+    padding: 2.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .login-card::before {
+    content: '';
+    position: absolute; top: -80px; right: -80px;
+    width: 200px; height: 200px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(59,130,246,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .login-input {
+    width: 100%; padding: 10px 14px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    color: #E2E8F0; font-size: 14px; font-family: 'DM Sans', sans-serif;
+    outline: none; transition: border-color 0.2s;
+  }
+  .login-input:focus { border-color: rgba(59,130,246,0.5); background: rgba(255,255,255,0.07); }
+  .login-input::placeholder { color: #475569; }
+
+  /* ── Sidebar ──────────────────────────────────────────────────────── */
+  #sidebar {
+    width: 240px; height: 100vh;
+    background: #0A1120;
+    border-right: 1px solid rgba(255,255,255,0.06);
+    display: flex; flex-direction: column;
+    flex-shrink: 0; position: relative; z-index: 10;
+    transition: width 0.25s ease;
+  }
+
+  /* ── Active Tab ───────────────────────────────────────────────────── */
+  .active-tab {
+    background: rgba(59,130,246,0.15) !important;
+    color: #60A5FA !important;
+    border-color: rgba(59,130,246,0.3) !important;
+  }
+
+  /* ── Animations ───────────────────────────────────────────────────── */
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+  .fade-in { animation: fadeIn 0.25s ease forwards; }
+
+  @keyframes pulse-dot { 0%,100% { opacity:1; } 50% { opacity:.4; } }
+  .live-dot { animation: pulse-dot 2s ease infinite; }
+
+  /* ── View Panel headers ───────────────────────────────────────────── */
+  .view-tab-btn {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 16px; border-radius: 8px;
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: transparent; color: #64748B;
+    transition: all 0.15s; font-family: 'DM Sans', sans-serif;
+  }
+  .view-tab-btn:hover { color: #94A3B8; border-color: rgba(255,255,255,0.15); }
+
+  /* ── Toast ────────────────────────────────────────────────────────── */
+  #vc-toast {
+    position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+    padding: 10px 18px; border-radius: 10px; font-size: 13px;
+    display: flex; align-items: center; gap: 8px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    transition: opacity 0.25s, transform 0.25s;
+    pointer-events: none; max-width: 340px;
+  }
+
+  /* ── Health score ring ─────────────────────────────────────────────── */
+  .health-ring { transform: rotate(-90deg); }
+
+  /* ── Mobile friendly ──────────────────────────────────────────────── */
+  @media (max-width: 768px) {
+    #sidebar { position: fixed; left: 0; top: 0; height: 100vh; z-index: 50; transform: translateX(-100%); }
+    #sidebar.open { transform: translateX(0); }
+  }
+</style>
+
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: { sans: ['DM Sans', 'system-ui', 'sans-serif'], mono: ['DM Mono', 'monospace'] },
+        colors: {
+          navy: { 900:'#080E1A', 800:'#0A1120', 700:'#0F172A', 600:'#111827', 500:'#1E293B' },
+        }
+      }
+    }
+  }
+</script>
+</head>
+<body class="h-full overflow-hidden">
+
+<!-- ══════════════════════════════════════════════════════════════════
+     LOGIN
+══════════════════════════════════════════════════════════════════ -->
+<div id="screen-login">
+  <!-- Background grid -->
+  <div style="position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.02) 1px,transparent 1px);background-size:48px 48px;pointer-events:none"></div>
+
+  <div class="login-card relative">
+
+    <!-- Brand -->
+    <div class="flex items-center gap-3 mb-8">
+      <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:linear-gradient(135deg,#1D4ED8,#3B82F6)">
+        <i data-lucide="calculator" class="w-5 h-5 text-white"></i>
+      </div>
+      <div>
+        <div style="font-size:15px;font-weight:700;color:#F1F5F9;letter-spacing:-0.02em">Valentim Contabilidade</div>
+        <div style="font-size:11px;color:#475569;letter-spacing:0.04em">SISTEMA DE GESTÃO</div>
+      </div>
+    </div>
+
+    <div style="margin-bottom:1.5rem">
+      <h1 style="font-size:22px;font-weight:700;color:#F1F5F9;letter-spacing:-0.02em;margin-bottom:4px">Acessar sistema</h1>
+      <p style="font-size:13px;color:#475569">Entre com suas credenciais para continuar</p>
+    </div>
+
+    <div style="margin-bottom:16px">
+      <label style="display:block;font-size:11px;font-weight:600;color:#64748B;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px">E-mail</label>
+      <input class="login-input" type="email" id="login-email" placeholder="seu@valentimcontabilidade.com.br" autocomplete="email">
+    </div>
+
+    <div style="margin-bottom:8px">
+      <label style="display:block;font-size:11px;font-weight:600;color:#64748B;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px">Senha</label>
+      <input class="login-input" type="password" id="login-senha" placeholder="••••••••" autocomplete="current-password">
+    </div>
+
+    <p id="login-error" style="font-size:12px;color:#F87171;min-height:18px;margin-bottom:16px"></p>
+
+    <button id="login-btn" style="width:100%;padding:11px;background:linear-gradient(135deg,#1D4ED8,#3B82F6);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;letter-spacing:-0.01em;transition:opacity 0.15s" onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">
+      Entrar no sistema
+    </button>
+
+    <div style="margin-top:16px;text-align:center">
+      <button id="login-demo-btn" style="background:none;border:none;color:#3B82F6;font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif;">
+        ▶ Acessar em modo demonstração
+      </button>
+    </div>
+
+    <div style="margin-top:1.5rem;padding-top:1rem;border-top:1px solid rgba(255,255,255,0.06);text-align:center;font-size:11px;color:#1E3A5F">
+      Acesso restrito — Valentim Contabilidade © 2025
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     APP
+══════════════════════════════════════════════════════════════════ -->
+<div id="screen-app" class="hidden h-full flex">
+  <div class="flex h-full w-full overflow-hidden">
+
+    <!-- ── SIDEBAR ───────────────────────────────────────────────── -->
+    <nav id="sidebar" class="flex flex-col overflow-hidden">
+
+      <!-- Brand -->
+      <div class="flex items-center gap-3 px-4 py-4 border-b" style="border-color:rgba(255,255,255,0.06)">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background:linear-gradient(135deg,#1D4ED8,#3B82F6)">
+          <i data-lucide="calculator" class="w-4 h-4 text-white"></i>
+        </div>
+        <div class="sidebar-label brand-label overflow-hidden">
+          <div style="font-size:13px;font-weight:700;color:#F1F5F9;letter-spacing:-0.02em;white-space:nowrap">Valentim</div>
+          <div style="font-size:10px;color:#334155;letter-spacing:0.05em;white-space:nowrap">CONTABILIDADE</div>
+        </div>
+        <button id="btn-toggle-sidebar" onclick="toggleSidebar()" class="ml-auto text-slate-600 hover:text-slate-400 transition-colors flex-shrink-0">
+          <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- View Switch -->
+      <div class="px-3 py-3 border-b" style="border-color:rgba(255,255,255,0.06)">
+        <div class="sidebar-label" style="font-size:10px;font-weight:600;color:#334155;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;padding-left:4px">Painel</div>
+        <div class="space-y-1">
+          <button id="tab-counter" onclick="switchView('counter')" class="view-tab-btn active-tab w-full" style="justify-content:flex-start">
+            <i data-lucide="layout-dashboard" class="w-4 h-4 flex-shrink-0"></i>
+            <span class="sidebar-label">Contador</span>
+          </button>
+          <button id="tab-crm" onclick="switchView('crm')" class="view-tab-btn w-full" style="justify-content:flex-start">
+            <i data-lucide="target" class="w-4 h-4 flex-shrink-0"></i>
+            <span class="sidebar-label">CRM Comercial</span>
+          </button>
+          <button id="tab-suporte" onclick="switchView('suporte')" class="view-tab-btn w-full" style="justify-content:flex-start">
+            <i data-lucide="headphones" class="w-4 h-4 flex-shrink-0"></i>
+            <span class="sidebar-label">Suporte</span>
+          </button>
+          <button id="tab-financeiro" onclick="switchView('financeiro')" class="view-tab-btn w-full" style="justify-content:flex-start">
+            <i data-lucide="trending-up" class="w-4 h-4 flex-shrink-0"></i>
+            <span class="sidebar-label">Financeiro</span>
+          </button>
+          <button id="tab-colaboradores" onclick="switchView('colaboradores')" class="view-tab-btn w-full" style="justify-content:flex-start">
+            <i data-lucide="users" class="w-4 h-4 flex-shrink-0"></i>
+            <span class="sidebar-label">Colaboradores</span>
+          </button>
+          <button id="tab-client" onclick="switchView('client')" class="view-tab-btn w-full" style="justify-content:flex-start">
+            <i data-lucide="user-circle" class="w-4 h-4 flex-shrink-0"></i>
+            <span class="sidebar-label">Portal Cliente</span>
+          </button>
+          <!-- Divisor -->
+          <div style="height:1px;background:rgba(255,255,255,0.06);margin:4px 0"></div>
+          <button id="tab-relatorios" onclick="switchView('relatorios')" class="view-tab-btn w-full" style="justify-content:flex-start">
+            <i data-lucide="bar-chart-2" class="w-4 h-4 flex-shrink-0"></i>
+            <span class="sidebar-label">Relatórios</span>
+          </button>
+          <button id="tab-configuracoes" onclick="switchView('configuracoes')" class="view-tab-btn w-full" style="justify-content:flex-start">
+            <i data-lucide="settings" class="w-4 h-4 flex-shrink-0"></i>
+            <span class="sidebar-label">Configurações</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Sectors nav -->
+      <div class="flex-1 overflow-y-auto py-3 px-3">
+        <div class="sidebar-label" style="font-size:10px;font-weight:600;color:#334155;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;padding-left:4px">Setores</div>
+        <!-- "All" button -->
+        <button id="nav-all" onclick="selectSector('all')" class="sector-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all duration-150 bg-white/10 text-white mb-1" title="Todos">
+          <span class="sector-dot w-2 h-2 rounded-full flex-shrink-0 bg-slate-400"></span>
+          <span class="sector-nav-label text-sm font-medium">Todos os setores</span>
+        </button>
+        <!-- Sectors injected by JS -->
+        <div id="sidebar-sectors" class="space-y-0.5"></div>
+      </div>
+
+      <!-- User / Logout -->
+      <div class="px-3 py-3 border-t" style="border-color:rgba(255,255,255,0.06)">
+        <div class="flex items-center gap-3">
+          <div id="user-avatar" class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold text-white flex-shrink-0" style="background:linear-gradient(135deg,#1D4ED8,#3B82F6)">AV</div>
+          <div class="sidebar-label min-w-0 flex-1">
+            <div id="user-name" class="text-sm font-medium text-slate-200 truncate">Anderson Valentim</div>
+            <div id="user-role" class="text-xs text-slate-500">Administrador</div>
+          </div>
+          <button id="btn-logout" onclick="doLogout()" class="sidebar-label text-slate-500 hover:text-red-400 transition-colors flex-shrink-0" title="Sair">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- ── MAIN CONTENT ───────────────────────────────────────────── -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+
+      <!-- Topbar -->
+      <header class="flex items-center justify-between px-6 border-b flex-shrink-0" style="height:56px;border-color:rgba(255,255,255,0.06);background:#080E1A">
+        <div class="flex items-center gap-4">
+          <div class="flex items-center gap-2">
+            <span class="live-dot w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span class="text-xs text-slate-500 font-mono">Sistema online</span>
+          </div>
+          <!-- Setor ativo (visível no Contador) -->
+          <div id="topbar-sector-wrapper" class="flex items-center gap-2 px-3 py-1 rounded-lg" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07)">
+            <i data-lucide="layout-dashboard" class="w-3.5 h-3.5 text-slate-500"></i>
+            <span id="topbar-sector-title" class="text-xs font-medium" style="color:#94A3B8">Todos os setores</span>
+          </div>
+          <!-- Deadline counters (visible in counter view) -->
+          <div id="deadline-counters" class="flex items-center gap-3">
+            <div class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-red-500/10 border border-red-500/20">
+              <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-red-400"></i>
+              <span class="text-xs text-red-400 font-medium"><span id="stat-critical">0</span> críticos</span>
+            </div>
+            <div class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/10 border border-amber-500/20">
+              <i data-lucide="clock" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span class="text-xs text-amber-400 font-medium"><span id="stat-upcoming">0</span> próximos</span>
+            </div>
+            <div class="flex items-center gap-1.5 px-3 py-1 rounded-lg" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08)">
+              <i data-lucide="list-checks" class="w-3.5 h-3.5 text-slate-400"></i>
+              <span class="text-xs text-slate-400"><span id="stat-total-tasks">0</span> tarefas</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="text-xs text-slate-600 font-mono" id="current-date"></span>
+
+          <!-- Busca global -->
+          <button onclick="abrirBuscaGlobal()" title="Busca global (Ctrl+K)"
+            style="display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);color:#64748B;font-size:12px;cursor:pointer;font-family:inherit">
+            <i data-lucide="search" class="w-3.5 h-3.5"></i>
+            <span>Buscar</span>
+            <kbd style="font-size:10px;padding:1px 5px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);color:#334155">⌘K</kbd>
+          </button>
+
+          <!-- Relatório executivo -->
+          <button onclick="abrirRelatorioExecutivo()" title="Relatório executivo"
+            style="display:flex;align-items:center;gap:5px;padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);color:#64748B;font-size:12px;cursor:pointer;font-family:inherit">
+            <i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i>
+            <span>Relatório</span>
+          </button>
+
+          <!-- Notificações -->
+          <button id="notif-bell" onclick="renderNotificacoesDropdown()" title="Notificações"
+            style="position:relative;width:34px;height:34px;border-radius:9px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);color:#64748B;cursor:pointer;display:flex;align-items:center;justify-content:center">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span id="notif-badge" style="position:absolute;top:-4px;right:-4px;width:16px;height:16px;border-radius:50%;background:#EF4444;color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #080E1A">3</span>
+          </button>
+
+          <div class="flex items-center gap-2">
+            <div id="user-avatar-2" class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold text-white" style="background:linear-gradient(135deg,#1D4ED8,#3B82F6)">AV</div>
+            <span id="user-name-2" class="text-sm text-slate-300">Anderson Valentim</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Content area -->
+      <main class="flex-1 overflow-y-auto" style="background:#080E1A">
+
+        <!-- ── CONTADOR VIEW ─────────────────────────────────────── -->
+        <div id="view-counter" class="fade-in p-6">
+          <div id="counter-content">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- ── CRM VIEW ───────────────────────────────────────── -->
+        <div id="view-crm" class="hidden fade-in p-6">
+          <div id="crm-content"><!-- Rendered by JS --></div>
+        </div>
+
+        <!-- ── SUPORTE VIEW ──────────────────────────────────── -->
+        <div id="view-suporte" class="hidden fade-in" style="height:100%;display:none">
+          <div id="suporte-content" style="height:100%;display:flex;flex-direction:column"><!-- Rendered by JS --></div>
+        </div>
+
+        <!-- ── FINANCEIRO VIEW ───────────────────────────────────── -->
+        <div id="view-financeiro" class="hidden fade-in p-6">
+          <div id="financeiro-content">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- ── COLABORADORES VIEW ────────────────────────────────── -->
+        <div id="view-colaboradores" class="hidden fade-in p-6">
+          <div id="colaboradores-content">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- ── PORTAL CLIENTE VIEW ───────────────────────────────── -->
+        <div id="view-client" class="hidden h-full">
+          <!-- Portal Cliente -->
+          <div class="flex h-full" style="min-height:calc(100vh - 56px)">
+            <!-- Client list sidebar -->
+            <div class="w-64 flex-shrink-0 border-r overflow-y-auto py-4 px-3" style="border-color:rgba(255,255,255,0.06);background:#0A1120">
+              <div style="font-size:10px;font-weight:600;color:#334155;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;padding-left:4px">Clientes</div>
+              <div id="client-list" class="space-y-1"></div>
+            </div>
+            <!-- Client dashboard -->
+            <div class="flex-1 overflow-y-auto p-6 fade-in">
+              <div id="client-dashboard-area"><!-- Rendered by JS --></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── RELATÓRIOS VIEW ───────────────────────────────────── -->
+        <div id="view-relatorios" class="hidden fade-in p-6">
+          <div id="relatorios-content"><!-- Rendered by JS --></div>
+        </div>
+
+        <!-- ── CONFIGURAÇÕES VIEW ────────────────────────────────── -->
+        <div id="view-configuracoes" class="hidden fade-in p-6">
+          <div id="configuracoes-content"><!-- Rendered by JS --></div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+</div>
+
+<!-- ── TOAST ──────────────────────────────────────────────────────── -->
+<div id="vc-toast" class="translate-y-20 opacity-0" style="background:#1E3A5F;color:#fff">
+  <i data-lucide="info" class="w-4 h-4 flex-shrink-0"></i>
+  <span id="vc-toast-msg"></span>
+</div>
+
+<script src="valentim-core.js"></script>
+<script>
+  // ── Boot ──────────────────────────────────────────────────────────
+  window.addEventListener('load', function() {
+
+    // Lucide icons
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    // Data no topbar
+    var el = document.getElementById('current-date');
+    if (el) el.textContent = new Date().toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit', month:'short', year:'numeric' });
+
+    // Re-init icons periodically after renders (sem MutationObserver que trava)
+    setInterval(function() {
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }, 1000);
+
+    // ── BOTÃO DEMO ────────────────────────────────────────────────
+    var demoBtn = document.getElementById('login-demo-btn');
+    if (demoBtn) {
+      demoBtn.addEventListener('click', function() {
+        Core.token = 'demo-valentim-2025';
+        Core.user  = { nome: 'Anderson Valentim', setor: 'TI', email: 'anderson@valentimcontabilidade.com.br' };
+        localStorage.setItem('vc_token', Core.token);
+        localStorage.setItem('vc_user', JSON.stringify(Core.user));
+        launchApp();
+      });
+    }
+
+    // ── SESSÃO EXISTENTE ──────────────────────────────────────────
+    var savedToken = localStorage.getItem('vc_token');
+    var savedUser  = localStorage.getItem('vc_user');
+    if (savedToken && savedUser) {
+      try {
+        Core.token = savedToken;
+        Core.user  = JSON.parse(savedUser);
+        launchApp();
+      } catch(e) {
+        localStorage.removeItem('vc_token');
+        localStorage.removeItem('vc_user');
+      }
+    }
+  });
+</script>
+</body>
+</html>
